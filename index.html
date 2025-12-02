@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리반 스마트 명렬표 Pro</title>
+    <!-- 폰트 및 스타일 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Jua&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f0f9ff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        h1, h2, .student-number {
+            font-family: 'Jua', sans-serif;
+        }
+
+        /* 배경 애니메이션 */
+        .bg-animation {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; pointer-events: none;
+            overflow: hidden;
+        }
+        
+        .floating-item {
+            position: absolute;
+            animation: float 6s ease-in-out infinite alternate;
+            opacity: 0.6;
+        }
+        
+        @keyframes float {
+            0% { transform: translateY(0) rotate(0deg); }
+            100% { transform: translateY(-20px) rotate(10deg); }
+        }
+
+        /* 카드 스타일 */
+        .student-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            border: 2px dashed #cbd5e1;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(4px);
+        }
+        .student-card:hover {
+            transform: translateY(-5px) scale(1.02);
+            border-color: #fbbf24;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+        }
+        .student-card.filled {
+            border-style: solid;
+            border-color: #a78bfa;
+            background: #fff;
+        }
+
+        /* 모달 공통 스타일 */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 50;
+            backdrop-filter: blur(2px);
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            animation: bounceIn 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* MBTI 선택 스타일 */
+        .mbti-option {
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .mbti-option:hover {
+            background-color: #e0f2fe;
+            transform: scale(1.05);
+        }
+        .mbti-option.selected {
+            background-color: #8b5cf6;
+            color: white;
+            border-color: #7c3aed;
+            box-shadow: 0 4px 6px -1px rgba(139, 92, 246, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <!-- 배경 장식 -->
+    <div class="bg-animation">
+        <div class="floating-item" style="top: 10%; left: 5%; animation-duration: 7s;">✏️</div>
+        <div class="floating-item" style="top: 20%; right: 10%; animation-duration: 8s;">🎨</div>
+        <div class="floating-item" style="bottom: 15%; left: 15%; animation-duration: 6s;">🌱</div>
+        <div class="floating-item" style="bottom: 20%; right: 5%; animation-duration: 9s;">⭐</div>
+        <div class="floating-item" style="top: 50%; left: 50%; animation-duration: 10s; opacity: 0.1; font-size: 100px;">🏫</div>
+    </div>
+
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- 상단 헤더 -->
+        <header class="text-center mb-10 relative">
+            <h1 class="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600 mb-3 drop-shadow-sm">
+                우리반 스마트 명렬표
+            </h1>
+            <p class="text-gray-600 text-lg">
+                학생의 성장을 기록하고 이해하는 공간
+            </p>
+
+            <!-- 컨트롤 패널 -->
+            <div class="flex flex-wrap justify-center gap-3 mt-6">
+                <button id="statsButton" class="bg-white border-2 border-purple-200 hover:border-purple-400 text-purple-700 px-5 py-2 rounded-full shadow-sm transition-all flex items-center gap-2">
+                    <span>📊 학급 통계</span>
+                </button>
+                <div class="h-8 w-px bg-gray-300 mx-2 hidden md:block"></div>
+                <button id="downloadDataBtn" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-full shadow-sm transition-all flex items-center gap-2 text-sm">
+                    <span>💾 데이터 백업(저장)</span>
+                </button>
+                <button id="uploadDataBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-full shadow-sm transition-all flex items-center gap-2 text-sm">
+                    <span>📂 데이터 불러오기</span>
+                </button>
+                <input type="file" id="jsonFileInput" accept=".json" class="hidden">
+                <button id="resetButton" class="bg-red-100 hover:bg-red-200 text-red-600 px-4 py-2 rounded-full shadow-sm transition-all flex items-center gap-2 text-sm ml-auto md:ml-2">
+                    <span>🗑️ 초기화</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 학생 카드 그리드 -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5" id="cardGrid">
+            <!-- 자바스크립트로 생성됨 -->
+        </div>
+    </div>
+
+    <!-- 학생 정보 입력 모달 -->
+    <div id="studentModal" class="modal">
+        <div class="modal-content bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border-4 border-purple-100 m-4">
+            <div class="bg-purple-50 p-4 border-b border-purple-100 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-purple-800 flex items-center gap-2">
+                    <span id="modalNumberDisplay" class="bg-purple-200 text-purple-700 px-3 py-1 rounded-lg text-lg">1번</span>
+                    <span id="modalTitle">학생 정보 수정</span>
+                </h2>
+                <button id="closeModal" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            
+            <form id="studentForm" class="p-6 space-y-5">
+                <input type="hidden" id="studentNumber">
+
+                <!-- 사진 및 이름 섹션 -->
+                <div class="flex gap-5 items-start">
+                    <div class="flex-shrink-0 group relative">
+                        <div id="photoPreview" class="w-24 h-24 bg-gray-100 rounded-2xl flex items-center justify-center overflow-hidden border-2 border-dashed border-gray-300 group-hover:border-purple-400 transition-colors">
+                            <span class="text-3xl">📸</span>
+                        </div>
+                        <label for="studentPhoto" class="absolute bottom-0 right-0 bg-purple-600 text-white p-2 rounded-full shadow-lg cursor-pointer hover:bg-purple-700 transition-transform hover:scale-110">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        </label>
+                        <input type="file" id="studentPhoto" accept="image/*" class="hidden">
+                    </div>
+                    <div class="flex-grow space-y-3">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-600 mb-1">이름</label>
+                            <input type="text" id="studentName" class="w-full px-4 py-2 border-2 border-gray-200 rounded-xl focus:border-purple-400 focus:ring-0 outline-none transition-colors text-lg font-medium" placeholder="이름을 입력하세요">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-600 mb-1">MBTI</label>
+                            <div class="flex gap-2" id="mbtiContainer">
+                                <!-- JS로 생성 -->
+                            </div>
+                            <input type="hidden" id="studentMbti">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 장단점 섹션 -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-blue-50 p-3 rounded-xl border border-blue-100">
+                        <label class="block text-sm font-bold text-blue-700 mb-1">✨ 반짝이는 장점</label>
+                        <textarea id="studentStrengths" rows="3" class="w-full bg-white/50 border-0 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-200 resize-none"></textarea>
+                    </div>
+                    <div class="bg-orange-50 p-3 rounded-xl border border-orange-100">
+                        <label class="block text-sm font-bold text-orange-700 mb-1">💪 보완할 점</label>
+                        <textarea id="studentWeaknesses" rows="3" class="w-full bg-white/50 border-0 rounded-lg p-2 text-sm focus:ring-2 focus:ring-orange-200 resize-none"></textarea>
+                    </div>
+                </div>
+
+                <!-- 버튼 -->
+                <div class="flex justify-between pt-2">
+                    <button type="button" id="deleteStudentBtn" class="text-red-400 hover:text-red-600 text-sm font-medium px-3 py-2 rounded-lg hover:bg-red-50 transition-colors">
+                        데이터 삭제
+                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" id="cancelBtn" class="px-5 py-2.5 rounded-xl text-gray-500 font-medium hover:bg-gray-100 transition-colors">취소</button>
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold shadow-lg shadow-purple-200 hover:shadow-purple-300 hover:-translate-y-0.5 transition-all">
+                            저장하기
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 통계 모달 -->
+    <div id="statsModal" class="modal">
+        <div class="modal-content bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6 m-4 relative">
+            <button id="closeStatsModal" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">📊 우리반 MBTI 현황판</h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <h3 class="text-center font-bold text-gray-600 mb-2">에너지 방향 (E vs I)</h3>
+                    <canvas id="chartEI"></canvas>
+                </div>
+                <div class="space-y-4">
+                    <div class="bg-gray-50 p-4 rounded-xl">
+                        <h4 class="font-bold text-gray-700 mb-2">💡 연구부장의 분석 팁</h4>
+                        <ul class="text-sm text-gray-600 space-y-1 list-disc list-inside">
+                            <li>E가 많으면: 발표 수업이 활발하나 소란스러울 수 있음</li>
+                            <li>I가 많으면: 차분하나 모둠 활동 시 독려 필요</li>
+                            <li>J가 많으면: 계획된 수업 선호</li>
+                            <li>P가 많으면: 유연한 수업 운영 가능</li>
+                        </ul>
+                    </div>
+                    <div id="statsSummary" class="text-sm text-center font-medium text-purple-600">
+                        <!-- 텍스트 요약 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 커스텀 알림/확인/비밀번호 모달 -->
+    <div id="dialogModal" class="modal" style="z-index: 100;">
+        <div class="modal-content bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 m-4 text-center border-2 border-gray-100">
+            <div id="dialogIcon" class="text-4xl mb-4">⚠️</div>
+            <h3 id="dialogTitle" class="text-xl font-bold text-gray-800 mb-2">알림</h3>
+            <p id="dialogMessage" class="text-gray-600 mb-6 text-sm break-keep">내용</p>
+            
+            <!-- 비밀번호 입력 구역 (숨김 처리됨) -->
+            <div id="dialogInputArea" class="hidden mb-4">
+                 <input type="password" id="dialogPasswordInput" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-red-400 focus:outline-none text-center bg-gray-50" placeholder="비밀번호 4자리" maxlength="4">
+                 <p id="dialogErrorMsg" class="text-red-500 text-xs mt-2 hidden font-bold">⚠️ 비밀번호가 올바르지 않습니다.</p>
+            </div>
+
+            <div class="flex justify-center gap-3" id="dialogButtons">
+                <!-- JS로 버튼 생성 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 전역 변수 및 설정
+         */
+        const TOTAL_STUDENTS = 25;
+        let studentsData = {};
+        
+        // DOM 요소
+        const grid = document.getElementById('cardGrid');
+        const modal = document.getElementById('studentModal');
+        const statsModal = document.getElementById('statsModal');
+        const dialogModal = document.getElementById('dialogModal');
+        const studentForm = document.getElementById('studentForm');
+        
+        // 초기화 및 이벤트 리스너 설정
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            initGrid();
+            initMbtiSelector();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            // 모달 닫기
+            document.getElementById('closeModal').onclick = closeModal;
+            document.getElementById('cancelBtn').onclick = closeModal;
+            document.getElementById('closeStatsModal').onclick = () => statsModal.style.display = 'none';
+
+            // 외부 클릭 시 닫기
+            window.onclick = (e) => {
+                if (e.target === modal) closeModal();
+                if (e.target === statsModal) statsModal.style.display = 'none';
+                // dialogModal은 명시적 선택을 위해 외부 클릭 닫기 방지 (선택 사항)
+            };
+
+            // 사진 미리보기 및 압축
+            document.getElementById('studentPhoto').onchange = handlePhotoUpload;
+
+            // 폼 제출
+            studentForm.onsubmit = handleFormSubmit;
+
+            // 개별 삭제
+            document.getElementById('deleteStudentBtn').onclick = handleDeleteStudent;
+
+            // 상단 버튼들
+            document.getElementById('resetButton').onclick = handleResetAll;
+            document.getElementById('downloadDataBtn').onclick = exportData;
+            document.getElementById('uploadDataBtn').onclick = () => document.getElementById('jsonFileInput').click();
+            document.getElementById('jsonFileInput').onchange = importData;
+            document.getElementById('statsButton').onclick = showStats;
+        }
+
+        /**
+         * 커스텀 다이얼로그 시스템 (Alert/Confirm/Password)
+         */
+        function resetDialogState() {
+            const inputArea = document.getElementById('dialogInputArea');
+            const errorMsg = document.getElementById('dialogErrorMsg');
+            const input = document.getElementById('dialogPasswordInput');
+            
+            inputArea.classList.add('hidden');
+            errorMsg.classList.add('hidden');
+            input.classList.remove('border-red-500');
+            input.value = '';
+        }
+
+        function showConfirmDialog(message, title, yesCallback) {
+            resetDialogState();
+            const dialog = document.getElementById('dialogModal');
+            document.getElementById('dialogIcon').textContent = '🤔';
+            document.getElementById('dialogTitle').textContent = title || '확인해주세요';
+            document.getElementById('dialogMessage').textContent = message;
+            
+            const btnContainer = document.getElementById('dialogButtons');
+            btnContainer.innerHTML = '';
+
+            const noBtn = document.createElement('button');
+            noBtn.className = "px-4 py-2 rounded-lg bg-gray-100 text-gray-600 font-medium hover:bg-gray-200";
+            noBtn.textContent = "취소";
+            noBtn.onclick = () => dialog.style.display = 'none';
+
+            const yesBtn = document.createElement('button');
+            yesBtn.className = "px-4 py-2 rounded-lg bg-red-500 text-white font-bold hover:bg-red-600 shadow-sm";
+            yesBtn.textContent = "확인(삭제)";
+            yesBtn.onclick = () => {
+                dialog.style.display = 'none';
+                if(yesCallback) yesCallback();
+            };
+
+            btnContainer.appendChild(noBtn);
+            btnContainer.appendChild(yesBtn);
+            
+            dialog.style.display = 'flex';
+        }
+
+        function showPasswordDialog(message, title, yesCallback) {
+            resetDialogState();
+            const dialog = document.getElementById('dialogModal');
+            const inputArea = document.getElementById('dialogInputArea');
+            const input = document.getElementById('dialogPasswordInput');
+            const errorMsg = document.getElementById('dialogErrorMsg');
+
+            document.getElementById('dialogIcon').textContent = '🔐';
+            document.getElementById('dialogTitle').textContent = title || '보안 확인';
+            document.getElementById('dialogMessage').textContent = message;
+            
+            // 입력창 표시
+            inputArea.classList.remove('hidden');
+            
+            const btnContainer = document.getElementById('dialogButtons');
+            btnContainer.innerHTML = '';
+
+            const noBtn = document.createElement('button');
+            noBtn.className = "px-4 py-2 rounded-lg bg-gray-100 text-gray-600 font-medium hover:bg-gray-200";
+            noBtn.textContent = "취소";
+            noBtn.onclick = () => dialog.style.display = 'none';
+
+            const yesBtn = document.createElement('button');
+            yesBtn.className = "px-4 py-2 rounded-lg bg-red-500 text-white font-bold hover:bg-red-600 shadow-sm";
+            yesBtn.textContent = "초기화 실행";
+            yesBtn.onclick = () => {
+                if(input.value === '5555') {
+                    dialog.style.display = 'none';
+                    if(yesCallback) yesCallback();
+                } else {
+                    errorMsg.classList.remove('hidden');
+                    input.classList.add('border-red-500');
+                    input.focus();
+                }
+            };
+
+            btnContainer.appendChild(noBtn);
+            btnContainer.appendChild(yesBtn);
+            
+            dialog.style.display = 'flex';
+            input.focus();
+        }
+
+        function showAlertDialog(message, title) {
+            resetDialogState();
+            const dialog = document.getElementById('dialogModal');
+            document.getElementById('dialogIcon').textContent = '✨';
+            document.getElementById('dialogTitle').textContent = title || '알림';
+            document.getElementById('dialogMessage').textContent = message;
+            
+            const btnContainer = document.getElementById('dialogButtons');
+            btnContainer.innerHTML = '';
+
+            const okBtn = document.createElement('button');
+            okBtn.className = "px-5 py-2 rounded-lg bg-purple-500 text-white font-bold hover:bg-purple-600 shadow-sm";
+            okBtn.textContent = "확인";
+            okBtn.onclick = () => dialog.style.display = 'none';
+
+            btnContainer.appendChild(okBtn);
+            
+            dialog.style.display = 'flex';
+        }
+
+        /**
+         * 데이터 관리 (LocalStorage + Image Compression)
+         */
+        function loadData() {
+            const saved = localStorage.getItem('classroomData_v2');
+            if (saved) {
+                try {
+                    studentsData = JSON.parse(saved);
+                } catch (e) {
+                    console.error('데이터 로드 실패', e);
+                    studentsData = {};
+                }
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem('classroomData_v2', JSON.stringify(studentsData));
+            } catch (e) {
+                showAlertDialog('저장 용량이 부족합니다. 사진을 줄이거나 일부 데이터를 삭제해주세요.', '용량 부족');
+            }
+        }
+
+        // 이미지 압축 (핵심 기능: LocalStorage 용량 확보)
+        function handlePhotoUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_SIZE = 300;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > height) {
+                        if (width > MAX_SIZE) {
+                            height *= MAX_SIZE / width;
+                            width = MAX_SIZE;
+                        }
+                    } else {
+                        if (height > MAX_SIZE) {
+                            width *= MAX_SIZE / height;
+                            height = MAX_SIZE;
+                        }
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.7);
+                    updatePhotoPreview(compressedDataUrl);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function updatePhotoPreview(src) {
+            const preview = document.getElementById('photoPreview');
+            if (src) {
+                preview.innerHTML = `<img src="${src}" class="w-full h-full object-cover">`;
+                preview.dataset.tempSrc = src; 
+            } else {
+                preview.innerHTML = `<span class="text-3xl">📸</span>`;
+                delete preview.dataset.tempSrc;
+            }
+        }
+
+        /**
+         * UI 렌더링
+         */
+        function initGrid() {
+            grid.innerHTML = '';
+            for (let i = 1; i <= TOTAL_STUDENTS; i++) {
+                const data = studentsData[i];
+                const card = document.createElement('div');
+                card.className = `student-card rounded-2xl p-4 flex flex-col items-center justify-between min-h-[160px] relative ${data ? 'filled' : ''}`;
+                
+                if (data) {
+                    const photoHtml = data.photo 
+                        ? `<img src="${data.photo}" class="w-20 h-20 rounded-full object-cover border-2 border-purple-200 shadow-sm mb-2">`
+                        : `<div class="w-20 h-20 rounded-full bg-purple-100 flex items-center justify-center mb-2 text-2xl">😊</div>`;
+                    
+                    const mbtiHtml = data.mbti 
+                        ? `<span class="bg-purple-600 text-white text-xs font-bold px-2 py-0.5 rounded-full absolute top-3 right-3">${data.mbti}</span>` 
+                        : '';
+
+                    card.innerHTML = `
+                        ${mbtiHtml}
+                        <div class="mt-2 flex flex-col items-center">
+                            ${photoHtml}
+                            <div class="font-bold text-gray-800 text-lg">${data.name}</div>
+                            <div class="text-xs text-gray-500 font-medium student-number">${i}번</div>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div class="flex-grow flex items-center justify-center">
+                            <span class="text-4xl opacity-30 grayscale filter">🌱</span>
+                        </div>
+                        <div class="text-gray-400 font-bold student-number text-xl">${i}</div>
+                    `;
+                }
+
+                card.onclick = () => openModal(i);
+                grid.appendChild(card);
+            }
+        }
+
+        function initMbtiSelector() {
+            const container = document.getElementById('mbtiContainer');
+            const groups = [
+                ['E', 'I'], ['S', 'N'], ['T', 'F'], ['J', 'P']
+            ];
+            
+            let html = '';
+            groups.forEach((group, idx) => {
+                html += `<div class="flex flex-col gap-1">`;
+                group.forEach(val => {
+                    html += `<div class="mbti-option border border-gray-300 rounded-md w-8 h-8 flex items-center justify-center text-sm font-bold text-gray-600" data-group="${idx}" data-val="${val}">${val}</div>`;
+                });
+                html += `</div>`;
+            });
+            container.innerHTML = html;
+
+            document.querySelectorAll('.mbti-option').forEach(opt => {
+                opt.onclick = function() {
+                    const group = this.dataset.group;
+                    document.querySelectorAll(`.mbti-option[data-group="${group}"]`).forEach(el => el.classList.remove('selected'));
+                    this.classList.add('selected');
+                    updateMbtiInput();
+                };
+            });
+        }
+
+        function updateMbtiInput() {
+            let result = '';
+            for(let i=0; i<4; i++) {
+                const selected = document.querySelector(`.mbti-option[data-group="${i}"].selected`);
+                if(selected) result += selected.dataset.val;
+            }
+            document.getElementById('studentMbti').value = result;
+        }
+
+        /**
+         * 모달 로직
+         */
+        function openModal(num) {
+            const data = studentsData[num] || {};
+            
+            document.getElementById('studentNumber').value = num;
+            document.getElementById('modalNumberDisplay').textContent = `${num}번`;
+            document.getElementById('studentName').value = data.name || '';
+            document.getElementById('studentStrengths').value = data.strengths || '';
+            document.getElementById('studentWeaknesses').value = data.weaknesses || '';
+            
+            updatePhotoPreview(data.photo);
+            
+            document.querySelectorAll('.mbti-option').forEach(el => el.classList.remove('selected'));
+            if (data.mbti) {
+                [...data.mbti].forEach((char, idx) => {
+                    const el = document.querySelector(`.mbti-option[data-group="${idx}"][data-val="${char}"]`);
+                    if(el) el.classList.add('selected');
+                });
+            }
+            document.getElementById('studentMbti').value = data.mbti || '';
+
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const num = document.getElementById('studentNumber').value;
+            const preview = document.getElementById('photoPreview');
+            
+            const newData = {
+                name: document.getElementById('studentName').value,
+                mbti: document.getElementById('studentMbti').value,
+                strengths: document.getElementById('studentStrengths').value,
+                weaknesses: document.getElementById('studentWeaknesses').value,
+                photo: preview.dataset.tempSrc || (studentsData[num] ? studentsData[num].photo : '')
+            };
+
+            if (!newData.name.trim()) {
+                showAlertDialog('이름을 입력해주세요!', '입력 오류');
+                return;
+            }
+
+            studentsData[num] = newData;
+            saveData();
+            initGrid();
+            closeModal();
+        }
+
+        function handleDeleteStudent() {
+            const num = document.getElementById('studentNumber').value;
+            showConfirmDialog(`정말 ${num}번 학생의 데이터를 삭제하시겠습니까?`, '학생 삭제', () => {
+                delete studentsData[num];
+                saveData();
+                initGrid();
+                closeModal();
+            });
+        }
+
+        function handleResetAll() {
+            showPasswordDialog('모든 데이터를 삭제하려면\n비밀번호(5555)를 입력하세요.', '🚨 전체 초기화 경고', () => {
+                studentsData = {};
+                saveData();
+                initGrid();
+                showAlertDialog('모든 데이터가 안전하게 초기화되었습니다.', '완료');
+            });
+        }
+
+        /**
+         * 데이터 백업 및 복원 (JSON)
+         */
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(studentsData));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            const date = new Date().toISOString().slice(0,10);
+            downloadAnchorNode.setAttribute("download", `우리반명렬표_백업_${date}.json`);
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    showConfirmDialog('현재 데이터를 모두 지우고\n파일의 내용을 불러오시겠습니까?', '데이터 복구', () => {
+                        studentsData = imported;
+                        saveData();
+                        initGrid();
+                        showAlertDialog('데이터 복구가 완료되었습니다! ✨', '성공');
+                    });
+                } catch(err) {
+                    showAlertDialog('잘못된 파일 형식입니다.', '오류');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * 통계 차트 (Chart.js)
+         */
+        let myChart = null;
+
+        function showStats() {
+            statsModal.style.display = 'flex';
+            
+            let counts = { E:0, I:0, S:0, N:0, T:0, F:0, J:0, P:0 };
+            let total = 0;
+            
+            Object.values(studentsData).forEach(s => {
+                if(s.mbti && s.mbti.length === 4) {
+                    [...s.mbti].forEach(char => counts[char]++);
+                    total++;
+                }
+            });
+
+            if(total === 0) {
+                document.getElementById('statsSummary').innerText = "아직 등록된 MBTI 데이터가 없습니다.";
+                return;
+            }
+
+            document.getElementById('statsSummary').innerHTML = `
+                총 ${total}명의 데이터 분석<br>
+                <span class="font-bold text-blue-500">외향형(E) ${counts.E}명</span> vs 
+                <span class="font-bold text-green-500">내향형(I) ${counts.I}명</span>
+            `;
+
+            const ctx = document.getElementById('chartEI').getContext('2d');
+            if(myChart) myChart.destroy();
+
+            myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['외향형 (E)', '내향형 (I)'],
+                    datasets: [{
+                        data: [counts.E, counts.I],
+                        backgroundColor: ['#60a5fa', '#4ade80'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
